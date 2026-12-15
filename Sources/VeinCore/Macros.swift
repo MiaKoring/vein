@@ -20,3 +20,24 @@ public macro Model() = #externalMacro(
     module: "VeinCoreMacros",
     type: "ModelMacro"
 )
+
+/// A marker macro used by ``Model()`` to identify relationships.
+@attached(peer)
+public macro Relationship(
+    inverse: AnyKeyPath? = nil,
+    deleteRule: DeleteRule = .nullify
+) = #externalMacro(
+    module: "VeinCoreMacros",
+    type: "RelationshipMarkerMacro"
+)
+
+/// Excludes a variable from context tracking. It will not be persisted.
+/// You can choose to trigger UI updates on set or not.
+/// This macro can not be combined with accessors, other macros/property wrappers
+/// and requires a defaut value.
+@attached(accessor, names: named(willSet), named(didSet))
+public macro Untracked(notifyUI: Bool = true) = #externalMacro(
+    module: "VeinCoreMacros",
+    type: "UntrackedMacro"
+)
+
