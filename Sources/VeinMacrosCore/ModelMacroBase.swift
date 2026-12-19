@@ -63,6 +63,14 @@ public struct ModelMacroBase {
             Array(relationshipFields.keys.sorted(by: { $0 < $1 }))
         allFieldNames.append(contentsOf: lazyFields.keys.sorted(by: { $0 < $1 }))
 
+        let indexMacro: MacroExpansionDeclSyntax? = IndexMacro.get(
+            from: classDecl,
+            className: className,
+            with: frameworkName,
+            in: context,
+            allFieldNames: allFieldNames
+        )
+
         var fieldBodys = [String]()
         var fieldAccessorBodies = [String]()
 
@@ -380,7 +388,7 @@ extension FieldType {
 
 extension MemberBlockSyntax {
     func membersWithFieldType(_ type: FieldType, frameworkName: String) -> [VariableDeclSyntax] {
-        let result = members.compactMap { (member: MemberBlockItemSyntax) -> VariableDeclSyntax? in
+        members.compactMap { (member: MemberBlockItemSyntax) -> VariableDeclSyntax? in
             guard let varDecl = member.decl.as(VariableDeclSyntax.self) else {
                 return nil
             }
@@ -389,8 +397,19 @@ extension MemberBlockSyntax {
 
             return hasFieldAttribute ? varDecl : nil
         }
+    }
 
-        return result
+    func indexMacros(frameworkName: String) -> [MacroExpansionDeclSyntax] {
+        members.compactMap { (member: MemberBlockItemSyntax) -> MacroExpansionDeclSyntax? in
+            guard let macroDecl = member.decl.as(MacroExpansionDeclSyntax.self) else {
+                return nil
+            }
+
+            return
+                macroDecl.macroName.text == "\(frameworkName).Index"
+                    || macroDecl.macroName.text == "Index"
+                    ? macroDecl: nil
+        }
     }
 }
 

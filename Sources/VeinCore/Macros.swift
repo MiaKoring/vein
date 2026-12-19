@@ -40,3 +40,9 @@ public macro Untracked(notifyUI: Bool = true) = #externalMacro(
     module: "VeinCoreMacros",
     type: "UntrackedMacro"
 )
+
+@freestanding(declaration)
+public macro Index<T: PersistentModel>(_: [PartialKeyPath<T>]...) = #externalMacro(
+    module: "VeinCoreMacros",
+    type: "IndexMacro"
+)
