@@ -56,7 +56,7 @@ public struct UntrackedMacro {
                 notifyUI = true
 
                 let message = ErrorDiag(
-                    message: "'@Untracked' only supports 'true' or 'false' als parameters for 'notifyUI'. Defaulting to 'true'.",
+                    message: "'@Untracked' only supports 'true' or 'false' as parameters for 'notifyUI'. Defaulting to 'true'.",
                     severity: .warning
                 )
                 let diagnostic = Diagnostic(

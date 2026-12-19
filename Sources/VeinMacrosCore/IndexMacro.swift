@@ -16,13 +16,13 @@ import Foundation
 import SwiftSyntaxMacros
 
 enum IndexMacro {
-    static func get(
+    static func checkAndCollect(
         from classDecl: SwiftSyntax.ClassDeclSyntax,
         className: String,
         with frameworkName: String,
         in context: some MacroExpansionContext,
         allFieldNames: [String]
-    ) -> MacroExpansionDeclSyntax? {
+    ) -> [Set<String>] {
         let indexDeclarations: [MacroExpansionDeclSyntax] = classDecl
             .memberBlock
             .indexMacros(frameworkName: frameworkName)
@@ -43,7 +43,7 @@ enum IndexMacro {
         }
 
         guard let indexDeclaration = indexDeclarations.first else {
-            return nil
+            return []
         }
 
         guard
@@ -63,7 +63,7 @@ enum IndexMacro {
                     )
                 )
             )
-            return nil
+            return []
         }
 
         if generic != className {
@@ -79,6 +79,52 @@ enum IndexMacro {
             )
         }
 
-        return indexDeclaration
+        let arrays = indexDeclaration.arguments.compactMap { labeledExpr in
+            labeledExpr
+                .expression
+                .as(ArrayExprSyntax.self)?
+                .elements
+                .compactMap { element in
+                    element.expression
+                        .as(KeyPathExprSyntax.self)?
+                        .components
+                }
+        }
+
+        var indexSets = [Set<String>]()
+
+        for array in arrays {
+            var indexSet = Set<String>()
+            for element in array {
+                guard element.count == 1 else {
+                    let error = ErrorDiag(message: "KeyPath must have 1 component.")
+                    context.diagnose(Diagnostic(node: element, message: error))
+                    continue
+                }
+
+                guard
+                    let lastComponent = element
+                        .last?
+                        .component
+                        .as(KeyPathPropertyComponentSyntax.self)
+                else {
+                    continue
+                }
+
+                guard allFieldNames.contains(lastComponent.trimmedDescription) else {
+                    let error = ErrorDiag(
+                        message: "'\(lastComponent.trimmedDescription)' is not a valid field of '\(className)'."
+                    )
+                    context.diagnose(Diagnostic(node: lastComponent, message: error))
+                    continue
+                }
+
+                indexSet.insert(lastComponent.trimmedDescription)
+            }
+
+            indexSets.append(indexSet)
+        }
+
+        return indexSets
     }
 }

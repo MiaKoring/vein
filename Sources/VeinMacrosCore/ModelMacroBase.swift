@@ -63,13 +63,18 @@ public struct ModelMacroBase {
             Array(relationshipFields.keys.sorted(by: { $0 < $1 }))
         allFieldNames.append(contentsOf: lazyFields.keys.sorted(by: { $0 < $1 }))
 
-        let indexMacro: MacroExpansionDeclSyntax? = IndexMacro.get(
+        let indexes = IndexMacro.checkAndCollect(
             from: classDecl,
             className: className,
             with: frameworkName,
             in: context,
             allFieldNames: allFieldNames
         )
+        let indexesString = indexes.compactMap { set in
+            guard !set.isEmpty else { return nil }
+            let parts = set.map { "\"\($0)\"" }.joined(separator: ", ")
+            return "[\(parts)]"
+        }.joined(separator: ", ")
 
         var fieldBodys = [String]()
         var fieldAccessorBodies = [String]()
@@ -108,7 +113,7 @@ public struct ModelMacroBase {
         }
         for (key, value) in relationshipFields.sorted(by: { $0.key < $1.key }) {
             let relationshipType = "\(value.coreRelationshipType).self"
-            // currently only ULID or ULID array is supported
+            // Currently only ULID or ULID array is supported
             let value = value.isCollection ? "[ULID]": "ULID?"
             let information = "Vein.FieldInformation(\(value).sqliteTypeName, \"\(key)\", true, \(relationshipType), \(value.isCollection ? ".many": ".one"))"
 
@@ -226,6 +231,10 @@ public struct ModelMacroBase {
 
             static let _fieldInformation: [Vein.FieldInformation] = [
                 \(fieldInformationString)
+            ]
+
+            static let _veinIndexes: [[String]] = [
+                \(indexesString)
             ]
 
             typealias LazyFields = _LazyFields

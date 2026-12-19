@@ -62,6 +62,8 @@ public protocol PersistentModel: AnyObject, Sendable {
 
     var _context: Mutex<Vein.ManagedObjectContext?> { get }
 
+    static var _veinIndexes: [[String]] { get }
+
     init(id: ULID, fields: [String: SQLiteValue])
 }
 
