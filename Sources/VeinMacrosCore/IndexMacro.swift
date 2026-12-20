@@ -111,15 +111,26 @@ enum IndexMacro {
                     continue
                 }
 
-                guard allFieldNames.contains(lastComponent.trimmedDescription) else {
+                let trimmedName = lastComponent.trimmedDescription
+
+                guard allFieldNames.contains(trimmedName) else {
                     let error = ErrorDiag(
                         message: "'\(lastComponent.trimmedDescription)' is not a valid field of '\(className)'."
                     )
                     context.diagnose(Diagnostic(node: lastComponent, message: error))
                     continue
                 }
+                let nameValidationRegex = /[^a-zA-Z0-9_]/
+                guard !trimmedName.contains(nameValidationRegex) else {
+                    let error =
+                        ErrorDiag(
+                            message: "Macro 'Index' only supports a-z A-Z 0-9 - and _ characters."
+                        )
+                    context.diagnose(Diagnostic(node: lastComponent, message: error))
+                    continue
+                }
 
-                indexSet.insert(lastComponent.trimmedDescription)
+                indexSet.insert(trimmedName)
             }
 
             indexSets.append(indexSet)

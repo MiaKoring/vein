@@ -41,7 +41,7 @@ extension ManagedObjectContext {
                 case .noSuchTable:
                     try model.migrate(in: self)
 
-                    // Safe under the assumtion that migrate would throw
+                    // Safe under the assumption that migrate would throw
                     // if it failed to create the table.
                     // Every other error thrown by insert would break the loop
                     try _writeInsert(model)

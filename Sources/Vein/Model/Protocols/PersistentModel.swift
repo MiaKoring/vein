@@ -110,20 +110,26 @@ extension PersistentModel {
         var builder = context._createSchema(Self.schema)
             .id()
 
-        // dropping first to not create `id` twice
+        // Dropping first to not create `id` twice.
         for field in _fields.dropFirst() {
             field.migrate(on: &builder)
         }
 
         do {
             try builder.run()
+            for indexGroup in Self._veinIndexes {
+                let sql = IndexCreator.sql(for: indexGroup, on: Self.schema)
+                if context.modelContainer.logConfiguration.sqlQueries {
+                    ManagedObjectContext.logger.info("Creating index: '\(sql)'")
+                }
+                try context.connection.run(sql, [])
+            }
             try context.registerMigration(schema: _getSchema(), version: Self.version)
         } catch let error as ManagedObjectContextError {
             throw error
         } catch let error as SQLiteDB.Result {
             throw error.parse()
         } catch { throw .other(message: error.localizedDescription) }
-
     }
 
     /// Performs an automatic migration for scenarios where nothing changed on this model.
