@@ -22,7 +22,7 @@ enum IndexMacro {
         with frameworkName: String,
         in context: some MacroExpansionContext,
         allFieldNames: [String]
-    ) -> [Set<String>] {
+    ) -> [[String]] {
         let indexDeclarations: [MacroExpansionDeclSyntax] = classDecl
             .memberBlock
             .indexMacros(frameworkName: frameworkName)
@@ -91,10 +91,10 @@ enum IndexMacro {
                 }
         }
 
-        var indexSets = [Set<String>]()
+        var indexArrays = [[String]]()
 
         for array in arrays {
-            var indexSet = Set<String>()
+            var indexArray = [String]()
             for element in array {
                 guard element.count == 1 else {
                     let error = ErrorDiag(message: "KeyPath must have 1 component.")
@@ -115,27 +115,33 @@ enum IndexMacro {
 
                 guard allFieldNames.contains(trimmedName) else {
                     let error = ErrorDiag(
-                        message: "'\(lastComponent.trimmedDescription)' is not a valid field of '\(className)'."
+                        message: "'\(trimmedName)' is not a valid field of '\(className)'."
                     )
                     context.diagnose(Diagnostic(node: lastComponent, message: error))
                     continue
                 }
                 let nameValidationRegex = /[^a-zA-Z0-9_]/
                 guard !trimmedName.contains(nameValidationRegex) else {
-                    let error =
-                        ErrorDiag(
-                            message: "Macro 'Index' only supports a-z A-Z 0-9 - and _ characters."
-                        )
+                    let error = ErrorDiag(
+                        message: "Macro 'Index' only supports a-z A-Z 0-9 - and _ characters."
+                    )
                     context.diagnose(Diagnostic(node: lastComponent, message: error))
                     continue
                 }
 
-                indexSet.insert(trimmedName)
+                if indexArray.contains(trimmedName) {
+                    let error = ErrorDiag(
+                        message: "'\(trimmedName)' was repeated, this is not allowed."
+                    )
+                    context.diagnose(Diagnostic(node: lastComponent, message: error))
+                    continue
+                }
+                indexArray.append(trimmedName)
             }
 
-            indexSets.append(indexSet)
+            indexArrays.append(indexArray)
         }
 
-        return indexSets
+        return indexArrays
     }
 }

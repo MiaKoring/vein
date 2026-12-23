@@ -29,13 +29,19 @@ struct IndexTests {
         let columns = ["name", "lastName"]
         let table = "V1.User"
 
-        let sql = IndexCreator.sql(for: columns, on: table)
+        let sql = IndexHelper.sql(for: columns, on: table)
         #expect(sql ==
             "CREATE INDEX IF NOT EXISTS 'index-name-lastName-on-V1.User' ON 'V1.User' ('name', 'lastName');")
 
-        let sql2 = IndexCreator.sql(for: columns.reversed(), on: table)
+        let sql2 = IndexHelper.sql(for: columns.reversed(), on: table)
         #expect(sql2 ==
             "CREATE INDEX IF NOT EXISTS 'index-lastName-name-on-V1.User' ON 'V1.User' ('lastName', 'name');")
+
+        let removeSQL = IndexHelper.removeSQL(for: columns, on: table)
+        #expect(removeSQL == "DROP INDEX IF EXISTS 'index-name-lastName-on-V1.User';")
+
+        let removeSQL2 = IndexHelper.removeSQL(for: columns.reversed(), on: table)
+        #expect(removeSQL2 == "DROP INDEX IF EXISTS 'index-lastName-name-on-V1.User';")
     }
 
     @Test

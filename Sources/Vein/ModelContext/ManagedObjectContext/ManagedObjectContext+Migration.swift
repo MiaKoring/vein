@@ -14,7 +14,7 @@ import SQLiteDB
 import Foundation
 
 extension ManagedObjectContext {
-    internal static var veinVersion: ModelVersion { ModelVersion(1, 1, 1) }
+    internal static var veinVersion: ModelVersion { ModelVersion(1, 4, 0) }
     internal nonisolated func createSystemTable() throws {
         try connection.run(SystemTable.systemTable.create(ifNotExists: true) { t in
             t.column(SystemTable.id, primaryKey: .autoincrement)

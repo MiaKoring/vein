@@ -70,9 +70,9 @@ public struct ModelMacroBase {
             in: context,
             allFieldNames: allFieldNames
         )
-        let indexesString = indexes.compactMap { set in
-            guard !set.isEmpty else { return nil }
-            let parts = set.map { "\"\($0)\"" }.joined(separator: ", ")
+        let indexesString = indexes.compactMap { array in
+            guard !array.isEmpty else { return nil }
+            let parts = array.map { "\"\($0)\"" }.joined(separator: ", ")
             return "[\(parts)]"
         }.joined(separator: ", ")
 

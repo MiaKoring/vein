@@ -118,7 +118,7 @@ extension PersistentModel {
         do {
             try builder.run()
             for indexGroup in Self._veinIndexes {
-                let sql = IndexCreator.sql(for: indexGroup, on: Self.schema)
+                let sql = IndexHelper.sql(for: indexGroup, on: Self.schema)
                 if context.modelContainer.logConfiguration.sqlQueries {
                     ManagedObjectContext.logger.info("Creating index: '\(sql)'")
                 }
@@ -158,8 +158,16 @@ extension PersistentModel {
             throw ManagedObjectContextError.fieldMismatch(Self.self, newModel)
         }
 
+        guard Set(Self._veinIndexes) == Set(newModel._veinIndexes) else {
+            throw ManagedObjectContextError.indexMismatch(
+                schema: Self.schema,
+                newModel: newModel.schema
+            )
+        }
+
         do {
             try context.renameSchema(schema, to: newModel.schema)
+            try updateIndexes(to: newModel, on: context)
             try context.registerMigration(schema: newModel.schema, version: newModel.version)
         } catch let error as SQLiteDB.Result {
             let parsed = error.parse()
@@ -188,12 +196,17 @@ extension PersistentModel {
 
     /// Performs an automatic migration for scenarios where only optional fields were added.
     ///
-    /// This method renames the table and injects new columns into the existing SQLite schema.
+    /// This method renames the table and appends new columns to the existing SQLite schema.
     /// - Throws: `ManagedObjectContextError.notInsideMigration` if called outside an active migration,
     ///   `.baseNotOlderThanDestination` if the destination model isn't newer,
     ///   `.destinationMustHaveOnlyAddedFields` if fields were removed or changed rather than only added,
     ///   `.automaticMigrationRequiresOnlyOptionalFieldsAdded` if any of the new fields are non-optional,
     ///   or any other error propagated while renaming the schema, adding columns, or registering the migration.
+    ///
+    /// This may not be the right method for you if one of the existing fields holds large data.
+    /// New fields can only be added *after* the existing fields, so large data in the same row before the new field
+    /// may cause slowdowns on queries including it, due to page overflows. The recommended method in these cases is
+    /// fetch, transfer, insert, delete old.
     @MainActor
     public static func fieldsAddedMigration(
         to newModel: any PersistentModel.Type,
@@ -239,6 +252,8 @@ extension PersistentModel {
             for information in toAddInformation {
                 try information.addRetroactively(to: newModel.schema, on: context)
             }
+
+            try updateIndexes(to: newModel, on: context)
             try context.registerMigration(schema: newModel.schema, version: newModel.version)
         } catch let error as SQLiteDB.Result {
             let parsed = error.parse()
@@ -251,7 +266,51 @@ extension PersistentModel {
         }
     }
 
-    /// Populates lazy fields with prefetched data
+    /// Automatically migrates a schema where only indexes changed.
+    @MainActor
+    @_spi(VeinTesting) public static func updateIndexes(
+        to newModel: any PersistentModel.Type,
+        on context: ManagedObjectContext
+    ) throws {
+        guard context.isInActiveMigration.value else {
+            throw ManagedObjectContextError
+                .notInsideMigration("PersistentModel/fieldsAddedMigration")
+        }
+
+        guard version < newModel.version else {
+            throw ManagedObjectContextError
+                .baseNotOlderThanDestination(Self.self, newModel)
+        }
+
+        guard Set(Self._fieldInformation) == Set(newModel._fieldInformation) else {
+            throw ManagedObjectContextError.fieldMismatch(Self.self, newModel)
+        }
+
+        let oldIndexes = Set(Self._veinIndexes)
+        let newIndexes = Set(newModel._veinIndexes)
+
+        do {
+            for index in oldIndexes {
+                try context.connection
+                    .run(IndexHelper.removeSQL(for: index, on: Self.schema))
+            }
+
+            for index in newIndexes {
+                try context.connection
+                    .run(IndexHelper.sql(for: index, on: newModel.schema))
+            }
+        } catch let error as SQLiteDB.Result {
+            let parsed = error.parse()
+            switch parsed {
+                // Returning, because schema will be created on first Model insert
+                // Therefore noSuchTable is acceptable here
+                case .noSuchTable: return
+                default: throw parsed
+            }
+        }
+    }
+
+    /// Populates lazy fields with pre-fetched data.
     func hydrate(with row: SQLiteDB.Row, fieldsToHydrate: [String]) {
         for field in self._fields
             where field.isLazy && fieldsToHydrate.contains(field.instanceKey)

@@ -12,12 +12,21 @@
 
 import SQLiteDB
 
-enum IndexCreator {
+enum IndexHelper {
     /// This is an internal helper and should only be run on validated identifiers.
     static func sql(for columns: [String], on table: String) -> String {
-        let indexName = "index-" + columns.joined(separator: "-") + "-on-" + table
+        let indexName = indexName(for: columns, on: table)
         let columnString = columns.map { "'\($0)'" }.joined(separator: ", ")
 
         return "CREATE INDEX IF NOT EXISTS '\(indexName)' ON '\(table)' (\(columnString));"
+    }
+
+    static func removeSQL(for columns: [String], on table: String) -> String {
+        let indexName = indexName(for: columns, on: table)
+        return "DROP INDEX IF EXISTS '\(indexName)';"
+    }
+
+    private static func indexName(for columns: [String], on table: String) -> String {
+        return "index-" + columns.joined(separator: "-") + "-on-" + table
     }
 }
